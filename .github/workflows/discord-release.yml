@@ -1,0 +1,36 @@
+name: Discord Release Announcement
+on:
+  release:
+    types: [published]
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post release to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          REL_TAG: ${{ github.event.release.tag_name }}
+          REL_BODY: ${{ github.event.release.body }}
+          REL_URL: ${{ github.event.release.html_url }}
+        run: |
+          node -e '
+          const hook = (process.env.DISCORD_WEBHOOK_URL || "").trim();
+          if (!hook) { console.error("Missing DISCORD_WEBHOOK_URL"); process.exit(1); }
+          const tag = process.env.REL_TAG || "";
+          const body = (process.env.REL_BODY || "").trim();
+          const url = process.env.REL_URL || "";
+          const desc = (body ? body + "\n\n" : "") + "[Sürüm Sayfası ve İndirme](" + url + ")";
+          const payload = {
+            username: "NameLess Browser",
+            embeds: [{
+              title: "NameLess Browser " + tag + " Yayınlandı",
+              url,
+              color: 0x3b82f6,
+              description: desc.slice(0, 3900),
+              footer: { text: "Tarayıcıdaki \"Güncelle\" tuşuna basarak tek tıkla geçebilirsiniz." },
+              timestamp: new Date().toISOString()
+            }]
+          };
+          fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+            .then(async (r) => { if (!r.ok) { console.error("HTTP", r.status, await r.text()); process.exit(1); } console.log("OK", r.status); });
+          '
